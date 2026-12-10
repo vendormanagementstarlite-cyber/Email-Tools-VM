@@ -1,0 +1,8 @@
+# Data internal, jangan diunggah
+pengaturan.json
+riwayat/
+*.xlsx
+*.csv
+!contoh-penerima.csv
+
+__pycache__/
