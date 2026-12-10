@@ -78,6 +78,7 @@ dialog::backdrop{background:#0006}
   <label for="bukaMitra" style="margin-top:0">Mitra penerima</label>
   <div id="pilihMitra">
    <button type="button" id="bukaMitra" aria-expanded="false" aria-controls="panelMitra" disabled><span id="teksMitra">Mengambil data mitra…</span><span aria-hidden="true">▾</span></button>
+   <p id="pakaiKuota" class="pesan" aria-live="polite" style="margin-top:6px" hidden></p>
    <div id="panelMitra" hidden>
     <div class="baris"><input type="text" id="cariMitra" placeholder="Cari nama atau email" aria-label="Cari mitra" style="flex:1;width:auto;min-width:140px"><select id="saringStatus" aria-label="Status mitra" style="width:auto"></select></div>
     <div class="baris"><button type="button" class="kolom" id="semuaMitra"></button><button type="button" class="kolom" id="hapusMitra">Kosongkan pilihan</button></div>
@@ -205,7 +206,7 @@ function tampilMitra(){
   const c=cocok(),bisa=c.filter(m=>!m.masalah);$('semuaMitra').textContent='Pilih semua yang tampil ('+bisa.length+')';$('semuaMitra').disabled=!bisa.length;
   $('opsiMitra').replaceChildren(...c.map(m=>{const l=el('label','',m.masalah?'tanpa':''),k=document.createElement('input');k.type='checkbox';k.checked=terpilih.has(m.kunci);k.disabled=!!m.masalah;
     k.onchange=()=>{k.checked?terpilih.add(m.kunci):terpilih.delete(m.kunci);teksPilihan();pratinjau()};
-    l.append(k,el('span',m.nama),el('i',m.status),el('small',m.masalah||m.alamat.join(', ')));return l}));
+    l.append(k,el('span',m.nama),el('i',m.status),el('small',m.masalah||m.alamat.length+' kuota: '+m.alamat.join(', ')));return l}));
   if(!c.length)$('opsiMitra').append(el('p','Tidak ada mitra yang cocok.','redup'))}
 function panel(buka){$('panelMitra').hidden=!buka;$('bukaMitra').setAttribute('aria-expanded',buka);if(buka){tampilMitra();$('cariMitra').focus({preventScroll:true});$('pilihMitra').scrollIntoView({block:'start'})}}
 $('bukaMitra').onclick=()=>panel($('panelMitra').hidden);$('tutupMitra').onclick=()=>{panel(false);$('bukaMitra').focus()};
@@ -241,13 +242,18 @@ function pratinjau(){
       tr.onclick=()=>{pilih=i;pratinjau()};tr.onkeydown=e=>{if(e.key==='Enter')tr.onclick()};return tr}))}
   segarkan()}
 function segarkan(){
+  tampilPakai();
   const n=dipilih().length;let t='';
   if(berjalan())t='Pengiriman sedang berjalan. Jangan tutup halaman ini.';else if(!n)t='Pilih mitra penerima (langkah 1).';
   else if(!$('subjek').value.trim()||!$('isi').value.trim())t='Isi subjek dan isi email (langkah 2).';
   else if(kolomAsing($('subjek').value+'\n'+$('isi').value,sumber.kolom).length)t='Perbaiki nama kolom yang tidak dikenal.';
   $('ringkas').textContent=t||n+' email siap dikirim.';$('uji').disabled=$('kirim').disabled=!!t||sibuk;$('lanjut').disabled=sibuk;
   $('kirim').textContent=n?'Kirim '+n+' email':'Kirim email'}
-function tampilKuota(n){kuota=n;$('kuota').textContent='Sisa kuota hari ini: '+n+' penerima'}
+function tampilKuota(n){kuota=n;$('kuota').textContent='Sisa kuota hari ini: '+n+' penerima';tampilPakai()}
+/* Satu alamat email memakai satu kuota. */
+function tampilPakai(){
+  const p=dipilih(),n=p.reduce((a,m)=>a+m.alamat.length,0),e=$('pakaiKuota');e.hidden=!p.length||berjalan();e.className='pesan'+(n>kuota?' salah':'');
+  e.textContent=p.length+' mitra memakai '+n+' kuota. '+(n>kuota?'Melebihi sisa kuota hari ini ('+kuota+') sebanyak '+(n-kuota)+'.':'Sisa setelah dikirim: '+(kuota-n)+' dari '+kuota+'.')}
 
 /* Pengiriman */
 function tanya(judul,isi,awas,ya){$('kJudul').textContent=judul;$('kIsi').textContent=isi;$('kAwas').textContent=awas;$('kAwas').hidden=!awas;$('kYa').textContent=ya;
