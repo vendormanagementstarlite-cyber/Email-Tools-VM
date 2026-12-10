@@ -312,6 +312,11 @@ function susun(m,no,subjek,isi){
 }
 /* </logika> */
 
+/* Aplikasi hanya boleh tampil langsung atau di dalam situs ini, supaya situs lain tidak bisa menjebak klik Anda. */
+const SITUS='https:/'+'/vendormanagementstarlite-cyber.github.io';
+function bingkaiSah(asal){return asal.every(o=>o===SITUS||/^https:[/]{2}(script\.google\.com|[\w-]+\.googleusercontent\.com)$/.test(o))}
+if(!bingkaiSah([...(location.ancestorOrigins||[])])){document.body.textContent='Aplikasi ini tidak bisa dibuka dari situs tersebut.';throw Error('Bingkai tidak dikenal')}
+
 const $=i=>document.getElementById(i),MB=1048576,MAKS=10*MB,PER_KELOMPOK=10,NAMA_PENGIRIM='Vendor Management';
 const POLA_TAUTAN=new RegExp('(https?:/'+'/[^\\s<>"\'\\u0080-\\uffff]*[^\\s<>"\'\\u0080-\\uffff.,;:!?)])');
 let sumber=null,lampiran=[],pilih=0,kuota=0,sibuk=false,kerja=null,saring='',layar='tulis',isi={html:'',teks:'',gambar:[]},rentang=null,polos=false,tundaToast;
@@ -578,6 +583,7 @@ window.addEventListener('beforeunload',e=>{if(berjalan())e.preventDefault()});
   const d=bacaLokal('draf2',null);if(d){$('subjek').value=d.subjek||'';pasangHtml(d.html||'')}
   polos=bacaLokal('polos',false);editor.spellcheck=bacaLokal('eja',true);document.body.classList.toggle('penuh',bacaLokal('penuh',false)===true&&innerWidth>800);
   bacaIsi();if(!adaIsi()){pasangSalam();bacaIsi()}tandai();buka('tulis');segarkan();
+  if(window.top!==window)window.top.postMessage('email-massal-siap',SITUS);
   try{const a=await server('ambilAwal');$('pengirim').textContent=a.pengirim;tampilKuota(a.sisaKuota);if(a.adaSpreadsheet)await muatMitra();else $('dAtur').showModal()}
   catch(x){pesan($('pesanMitra'),x.message,'salah')}})();
 </script>

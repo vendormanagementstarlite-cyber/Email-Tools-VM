@@ -55,6 +55,13 @@ function uji() {
     ['Email : a@x.id', ['a@x.id']], ['mailto:a@x.id', ['a@x.id']], ["'a@x.id'", ['a@x.id']],
     ['"PT X" <a@x.id>', ['a@x.id']], ['a@x.id, A@x.id', ['a@x.id']], ['bimsakti', []]]) sama(L.pisahAlamat(t).alamat, h);
 
+  const bingkai = vm.createContext({});
+  vm.runInContext(html.match(/const SITUS=.*\nfunction bingkaiSah.*\n/)[0] + 'this.SITUS=SITUS', bingkai);
+  const google = ['https://n-abc-0lu-script.googleusercontent.com', 'https://script.google.com'];
+  assert.ok(bingkai.bingkaiSah([]) && bingkai.bingkaiSah(google) && bingkai.bingkaiSah([...google, bingkai.SITUS]));
+  for (const o of ['https://jahat.com', 'https://script.google.com.jahat.com', 'https://lain.github.io', 'null'])
+    assert.ok(!bingkai.bingkaiSah([...google, o]), o);
+
   const d = dunia();
   assert.equal(d.panggil('ambilAwal').adaSpreadsheet, false);
   assert.throws(() => d.panggil('simpanSpreadsheet', 'https://docs.google.com/spreadsheets/d/LAIN/edit'), /tidak bisa dibuka/);

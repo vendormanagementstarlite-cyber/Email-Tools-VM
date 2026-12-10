@@ -17,6 +17,8 @@ function doGet() {
   wajibBoleh_();
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Email Massal')
+    // Agar bisa tampil di halaman GitHub Pages. Index.html menolak tampil di situs selain itu.
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
