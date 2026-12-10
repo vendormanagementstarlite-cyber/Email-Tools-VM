@@ -90,7 +90,6 @@ dialog::backdrop{background:#0006}
  </section>
  <section>
   <h2>2. Tulis email</h2>
-  <label for="nama">Nama pengirim yang terlihat</label><input type="text" id="nama" value="Vendor Management">
   <label for="subjek">Subjek</label><input type="text" id="subjek">
   <label for="isi">Isi email</label><textarea id="isi" rows="13"></textarea>
   <p class="redup">Tulis **teks** untuk huruf tebal. Tautan https otomatis bisa diklik.</p>
@@ -174,7 +173,7 @@ function susun(m,no,subjek,isi){
 }
 /* </logika> */
 
-const $=i=>document.getElementById(i),MB=1048576,PER_KELOMPOK=10;
+const $=i=>document.getElementById(i),MB=1048576,NAMA_PENGIRIM='Vendor Management',PER_KELOMPOK=10;
 let sumber=null,lampiran=[],pilih=0,kuota=0,sibuk=false,kerja=null;
 const terpilih=new Set;
 const server=(f,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(Error((e.message||String(e)).replace(/^(Error|Exception): /,''))))[f](...a));
@@ -221,9 +220,9 @@ $('simpanTautan').onclick=async()=>{const b=$('simpanTautan');b.disabled=true;pe
   catch(x){pesan($('pesanAtur'),x.message,'salah')}b.disabled=false};
 
 /* Isi email */
-function simpan(){try{localStorage.setItem('draf',JSON.stringify({nama:$('nama').value,subjek:$('subjek').value,isi:$('isi').value}))}catch(x){}}
-try{const d=JSON.parse(localStorage.getItem('draf'));if(d)for(const k of['nama','subjek','isi'])if(typeof d[k]==='string')$(k).value=d[k]}catch(x){}
-for(const i of['nama','subjek','isi'])$(i).oninput=()=>{simpan();pratinjau()};
+function simpan(){try{localStorage.setItem('draf',JSON.stringify({subjek:$('subjek').value,isi:$('isi').value}))}catch(x){}}
+try{const d=JSON.parse(localStorage.getItem('draf'));if(d)for(const k of['subjek','isi'])if(typeof d[k]==='string')$(k).value=d[k]}catch(x){}
+for(const i of['subjek','isi'])$(i).oninput=()=>{simpan();pratinjau()};
 $('tombolLampir').onclick=()=>$('lampir').click();
 $('lampir').onchange=async e=>{for(const f of[...e.target.files]){
   if(f.size+lampiran.reduce((a,l)=>a+l.ukuran,0)>10*MB){alert(f.name+' tidak ditambahkan karena total lampiran melebihi 10 MB.');continue}
@@ -255,13 +254,13 @@ function tanya(judul,isi,awas,ya){$('kJudul').textContent=judul;$('kIsi').textCo
   return new Promise(ok=>{const d=$('konfirmasi'),jawab=v=>{d.close();ok(v)};$('kYa').onclick=()=>jawab(true);$('kBatal').onclick=()=>jawab(false);d.oncancel=()=>ok(false);d.showModal()})}
 async function kerjakan(f){sibuk=true;segarkan();try{await f()}catch(x){alert(x.message)}sibuk=false;segarkan()}
 const jumlahAlamat=p=>p.reduce((a,m)=>a+m.ke.length,0);
-$('uji').onclick=()=>kerjakan(async()=>{const c=semuaPesan()[pilih];tampilKuota(await server('kirimUji',{nama:$('nama').value,pesan:c,lampiran}));alert('Email uji terkirim ke '+$('pengirim').textContent+', memakai data '+c.nama+'.')});
+$('uji').onclick=()=>kerjakan(async()=>{const c=semuaPesan()[pilih];tampilKuota(await server('kirimUji',{nama:NAMA_PENGIRIM,pesan:c,lampiran}));alert('Email uji terkirim ke '+$('pengirim').textContent+', memakai data '+c.nama+'.')});
 $('kirim').onclick=()=>kerjakan(async()=>{
   const p=semuaPesan(),awas=[],k=p.filter(m=>m.catatan).length;
   if(k)awas.push(k+' email punya catatan di pratinjau, misalnya isian kosong.');
   if(jumlahAlamat(p)>kuota)awas.push('Penerima berjumlah '+jumlahAlamat(p)+', melebihi sisa kuota hari ini ('+kuota+').');
   if(!await tanya('Kirim '+p.length+' email?','Subjek: "'+$('subjek').value+'". Lampiran: '+(lampiran.map(l=>l.nama).join(', ')||'tidak ada')+'. Email yang sudah terkirim tidak bisa ditarik.',awas.join(' '),'Kirim '+p.length+' email'))return;
-  kerja={id:Date.now().toString(36)+Math.random().toString(36).slice(2),nama:$('nama').value,lampiran:lampiran.map(({nama,jenis,data})=>({nama,jenis,data})),pesan:p.map(m=>({...m,status:'antre',catatan:''}))};
+  kerja={id:Date.now().toString(36)+Math.random().toString(36).slice(2),nama:NAMA_PENGIRIM,lampiran:lampiran.map(({nama,jenis,data})=>({nama,jenis,data})),pesan:p.map(m=>({...m,status:'antre',catatan:''}))};
   await jalankan()});
 $('lanjut').onclick=()=>kerjakan(async()=>{if(await tanya($('lanjut').textContent+'?','Memakai isi email dan lampiran dari pengiriman ini, bukan draf yang sedang dibuka.','','Kirim'))await jalankan()});
 $('berhenti').onclick=()=>{kerja.henti=true;$('berhenti').disabled=true;$('berhenti').textContent='Berhenti setelah kelompok ini…'};
