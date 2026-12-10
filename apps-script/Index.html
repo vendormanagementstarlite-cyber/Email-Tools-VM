@@ -76,6 +76,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-size:20px;font-weight:600}h3{font-size:15px;font-
 #isi,.surat{flex:1;min-height:110px;overflow:auto;padding:14px 2px;outline:0;font:14px/1.5 Arial,sans-serif;overflow-wrap:anywhere}
 #isi:empty::before{content:attr(data-petunjuk);color:#757583}
 #isi img,.surat img{max-width:100%;height:auto}#isi table,.surat table{border-collapse:collapse}#isi td,#isi th{border:1px solid #bbb;padding:4px 8px}
+#isi .isian{background:#e1e3fb;color:var(--tinta);border-radius:6px;padding:1px 6px;font-weight:600}
 #isi a,.surat a{color:#1155cc}
 #daftarLampir{display:flex;flex-wrap:wrap;gap:8px;max-height:84px;overflow:auto}
 #daftarLampir:not(:empty){padding:8px 0}
@@ -288,9 +289,9 @@ function bacaMitra(d){
     const nama=b[d.kolomNama].trim(),dasar=nama+'|'+alamat;hitung[dasar]=(hitung[dasar]||0)+1;
     return {nama,status:iStatus<0?'':b[iStatus].trim(),alamat,kunci:dasar+'|'+hitung[dasar],
       masalah:salah.length?'Alamat tidak valid: '+salah.join(', '):!alamat.length?'Belum ada email':alamat.length>50?'Lebih dari 50 alamat':'',
-      catatan:sisa?['Bukan alamat, diabaikan: '+sisa]:[],data:Object.fromEntries(kolom.map((k,i)=>[k.toLowerCase(),(b[i]||'').trim()]))}});
+      catatan:sisa?['Bukan alamat, diabaikan: '+sisa]:[],data:Object.fromEntries(kolom.map((k,i)=>[k.toLowerCase(),(b[i]||'').trim()]).concat([['nama mitra',nama]]))}});
   if(!mitra.some(m=>m.alamat.length))throw Error('Kolom G tidak berisi alamat email. Pastikan tautannya mengarah ke tab yang benar.');
-  return {kolom:kolom.filter((k,i)=>judul[i].trim()),mitra};
+  return {kolom:[...kolom.filter((k,i)=>judul[i].trim()),'NAMA MITRA'],mitra}; /* NAMA MITRA selalu berisi kolom B */
 }
 function kolomAsing(teks,kolom){
   const ada=new Set(kolom.map(k=>k.toLowerCase()));
@@ -382,6 +383,7 @@ function rapikan(akar,simpanData){
   function jalan(n,link){
     if(n.nodeType===3)return tulis(n.data,link);
     if(n.nodeType!==1||BUANG.has(n.tagName))return '';
+    if(n.dataset&&n.dataset.isian)return tulis('{{'+n.dataset.isian+'}}',link);
     if(n.tagName==='BR'){teks+='\n';return '<br>'}
     if(n.tagName==='HR'){barisBaru();return '<hr>'}
     if(n.tagName==='IMG'){const src=n.getAttribute('src')||'',d=/^data:(image\/(?:png|jpeg|gif));base64,(.+)$/.exec(src);if(!d)return '';
@@ -402,17 +404,21 @@ function rapikan(akar,simpanData){
   const html=[...akar.childNodes].map(n=>jalan(n,false)).join('');
   return {html,teks:teks.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim(),gambar}}
 function bacaIsi(){isi=rapikan(editor);if(polos)isi={html:'',teks:isi.teks,gambar:[]};if(!isi.teks&&!isi.gambar.length)isi.html=''}
-const adaIsi=()=>!!(isi.teks||isi.gambar.length);
+/* Salam pembuka otomatis. Nama mitra tampil sebagai kotak kecil yang diganti untuk tiap penerima. */
+const SALAM='Yth. Bapak/Ibu {{NAMA MITRA}},';
+const adaIsi=()=>!!isi.gambar.length||!['',SALAM].includes(isi.teks);
+const jadiKotak=h=>h.replace(/\{\{\s*NAMA MITRA\s*\}\}(?![^<>]*>)/gi,'<span class="isian" contenteditable="false" data-isian="NAMA MITRA">nama mitra</span>');
+function pasangSalam(){editor.innerHTML=jadiKotak('<div>'+SALAM+'</div><div><br></div><div><br></div>')}
 
 /* Editor */
 function simpanDraf(){const d={subjek:$('subjek').value,html:editor.innerHTML};if(!simpanLokal('draf2',d)&&isi.gambar.length)simpanLokal('draf2',{...d,html:rapikan(editor).html})}
-function pasangHtml(html){const d=new DOMParser().parseFromString(html,'text/html');editor.innerHTML=rapikan(d.body,true).html}
+function pasangHtml(html){const d=new DOMParser().parseFromString(html,'text/html');editor.innerHTML=jadiKotak(rapikan(d.body,true).html)}
 let tunda;function berubah(){clearTimeout(tunda);tunda=setTimeout(()=>{bacaIsi();simpanDraf();segarkan()},200)}
 editor.oninput=$('subjek').oninput=berubah;
 document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&editor.contains(s.getRangeAt(0).commonAncestorContainer)){rentang=s.getRangeAt(0).cloneRange();
   for(const b of document.querySelectorAll('[data-cmd]'))if(['bold','italic','underline'].includes(b.dataset.cmd))b.setAttribute('aria-pressed',document.queryCommandState(b.dataset.cmd))}});
 function fokusEditor(){editor.focus();const s=getSelection();if(rentang&&editor.contains(rentang.commonAncestorContainer)){s.removeAllRanges();s.addRange(rentang)}else{s.selectAllChildren(editor);s.collapseToEnd()}}
-function sisip(html){fokusEditor();document.execCommand('insertHTML',false,html);berubah()}
+function sisip(html){fokusEditor();document.execCommand('insertHTML',false,jadiKotak(html));berubah()}
 const keBaris=t=>aman(t).replace(/\r?\n/g,'<br>');
 editor.onpaste=e=>{e.preventDefault();const c=e.clipboardData,f=[...c.files].filter(x=>x.type.startsWith('image/')),h=c.getData('text/html');
   if(f.length&&!h&&!polos)return tambahFoto(f);
@@ -476,11 +482,11 @@ function tandai(){const c=(i,v)=>{$(i).querySelector('.centang').textContent=v?'
   for(const b of document.querySelectorAll('.kaya'))b.disabled=polos;if(polos){$('format').hidden=true;$('bFormat').setAttribute('aria-expanded',false)}}
 $('mPenuh').onclick=()=>{simpanLokal('penuh',document.body.classList.toggle('penuh'));tutupPop();tandai()};
 $('mPolos').onclick=async()=>{tutupPop();bacaIsi();if(!polos&&/<(?!br|div|\/)/.test(isi.html)&&!await tanya('Pakai teks biasa?','Semua format, link, dan foto di isi email akan dihapus.','','Pakai teks biasa'))return;
-  if(!polos)editor.innerHTML=keBaris(isi.teks);polos=!polos;simpanLokal('polos',polos);tandai();berubah()};
+  if(!polos)editor.innerHTML=jadiKotak(keBaris(isi.teks));polos=!polos;simpanLokal('polos',polos);tandai();berubah()};
 $('mEja').onclick=()=>{editor.spellcheck=!editor.spellcheck;simpanLokal('eja',editor.spellcheck);tutupPop();tandai();editor.blur();editor.focus();toast(editor.spellcheck?'Kata yang dianggap salah oleh browser digarisbawahi merah.':'Periksa ejaan dimatikan.')};
 $('mCetak').onclick=()=>{tutupPop();bacaIsi();if(!adaIsi())return toast('Isi email masih kosong.',true);const c=semuaPesan()[pilih];
   $('cetak').replaceChildren(el('h2',c?c.subjek:$('subjek').value),el('p',c?'Kepada: '+c.ke.join(', '):''),document.createElement('hr'));const d=document.createElement('div');isiSurat(d,c||{html:isi.html,teks:isi.teks});$('cetak').append(d);print()};
-$('buang').onclick=async()=>{if((adaIsi()||$('subjek').value||lampiran.length)&&await tanya('Kosongkan draf?','Subjek, isi, dan lampiran akan dihapus. Pilihan mitra tetap ada.','','Kosongkan')){$('subjek').value='';editor.innerHTML='';lampiran=[];tampilLampiran();berubah()}};
+$('buang').onclick=async()=>{if((adaIsi()||$('subjek').value||lampiran.length)&&await tanya('Kosongkan draf?','Subjek, isi, dan lampiran akan dihapus. Pilihan mitra tetap ada.','','Kosongkan')){$('subjek').value='';pasangSalam();lampiran=[];tampilLampiran();berubah()}};
 
 /* Pratinjau */
 function isiSurat(w,c){if(c.html)w.innerHTML=c.html.replace(/src="cid:gambar(\d+)"/g,(_,n)=>{const g=isi.gambar[n-1];return g?'src="data:'+g.jenis+';base64,'+g.data+'"':''});else{w.textContent=c.teks;w.style.whiteSpace='pre-wrap';return}w.style.whiteSpace=''}
@@ -496,11 +502,12 @@ $('pSebelum').onclick=()=>{pilih--;pratinjau()};$('pBerikut').onclick=()=>{pilih
 function halangan(){
   if(berjalan())return 'Pengiriman sedang berjalan. Jangan tutup halaman ini.';
   if(!terpilih.size)return 'Pilih mitra penerima di daftar mitra.';
-  if(!$('subjek').value.trim())return 'Isi subjek email.';if(!adaIsi())return 'Tulis isi email.';
+  if(!$('subjek').value.trim())return 'Isi subjek email.';if(!adaIsi())return 'Tulis isi email setelah salam pembuka.';
   const a=kolomAsing($('subjek').value+'\n'+isi.teks,sumber.kolom);if(a.length)return 'Kolom tidak ada di spreadsheet: '+a.join(', ');
   return isianTerpecah(isi)?'Ada isian {{…}} yang formatnya terpotong. Ketik ulang isian itu.':''}
 function segarkan(){
   const d=dipilih(),n=d.length,k=d.reduce((a,m)=>a+m.alamat.length,0),h=halangan(),e=$('pakaiKuota');
+  for(const x of editor.querySelectorAll('.isian'))x.textContent=n===1?d[0].nama:n?'nama mitra (otomatis)':'nama mitra';
   $('lencana').hidden=!n;$('lencana').textContent=n;
   const maks=6,buang=m=>{terpilih.delete(m.kunci);tampilMitra();segarkan()};
   $('keping').replaceChildren(...d.slice(0,maks).map(m=>{const s=el('span',m.nama),b=el('button','✕');b.setAttribute('aria-label','Hapus '+m.nama);b.onclick=()=>buang(m);s.append(b);return s}));
@@ -570,7 +577,7 @@ window.addEventListener('beforeunload',e=>{if(berjalan())e.preventDefault()});
 (async()=>{
   const d=bacaLokal('draf2',null);if(d){$('subjek').value=d.subjek||'';pasangHtml(d.html||'')}
   polos=bacaLokal('polos',false);editor.spellcheck=bacaLokal('eja',true);document.body.classList.toggle('penuh',bacaLokal('penuh',false)===true&&innerWidth>800);
-  bacaIsi();tandai();buka('tulis');segarkan();
+  bacaIsi();if(!adaIsi()){pasangSalam();bacaIsi()}tandai();buka('tulis');segarkan();
   try{const a=await server('ambilAwal');$('pengirim').textContent=a.pengirim;tampilKuota(a.sisaKuota);if(a.adaSpreadsheet)await muatMitra();else $('dAtur').showModal()}
   catch(x){pesan($('pesanMitra'),x.message,'salah')}})();
 </script>

@@ -74,6 +74,8 @@ function uji() {
   assert.equal(L.susun(s.mitra[0], 1, 'x', { html: '', teks: 'biasa' }).html, '', 'mode teks biasa');
   assert.equal(L.isianTerpecah({ html: '{{NA<b>MA}}</b>', teks: '{{NAMA}}' }), true);
   assert.equal(L.isianTerpecah(isi), false);
+  assert.equal(L.susun(s.mitra[1], 1, 'x', { html: 'Yth. {{NAMA MITRA}},', teks: 'Yth. {{NAMA MITRA}},' }).teks, 'Yth. PT DUA,');
+  sama(L.kolomAsing('{{NAMA MITRA}}', s.kolom), []);
   sama(L.kolomAsing('{{Nama}} {{Entah}}', s.kolom), ['Entah']);
 
   const minta = { id: 'k1', nama: 'VM', lampiran: [{ nama: 'a.txt', jenis: 'text/plain', data: Buffer.from('halo').toString('base64') }],

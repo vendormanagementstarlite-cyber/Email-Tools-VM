@@ -39,7 +39,7 @@ Rekan harus berada di organisasi Google Workspace yang sama.
 
 Format teks, lampiran, link, emoji, link Google Drive, foto di dalam isi, tanda tangan, template, layar penuh, teks biasa, cetak, dan periksa ejaan. Draf, tanda tangan, dan template tersimpan di browser yang dipakai, bukan di akun Google.
 
-`{{NAMA KOLOM}}` di subjek atau isi diganti dengan data tiap mitra.
+Isi email baru otomatis diawali "Yth. Bapak/Ibu (nama mitra)," sesuai mitra yang dituju. `{{NAMA KOLOM}}` di subjek atau isi diganti dengan data tiap mitra.
 
 ## Batas
 
