@@ -80,22 +80,33 @@ function lampiran_(daftar) {
   });
 }
 
-function kirimSatu_(pesan, nama, lampiran) {
-  MailApp.sendEmail({
-    to: pesan.ke.join(','), subject: pesan.subjek, body: pesan.teks, htmlBody: pesan.html,
-    name: nama, attachments: lampiran,
+/** Gambar di dalam isi email, dirujuk dari HTML sebagai "cid:<id>". */
+function gambar_(daftar) {
+  const hasil = {};
+  (daftar || []).forEach(function (g) {
+    hasil[g.id] = Utilities.newBlob(Utilities.base64Decode(g.data), g.jenis, g.id);
   });
+  return hasil;
+}
+
+function kirimSatu_(pesan, nama, lampiran, gambar) {
+  const email = { to: pesan.ke.join(','), subject: pesan.subjek, body: pesan.teks, name: nama, attachments: lampiran };
+  if (pesan.html) { // kosong berarti mode teks biasa
+    email.htmlBody = pesan.html;
+    if (Object.keys(gambar).length) email.inlineImages = gambar;
+  }
+  MailApp.sendEmail(email);
 }
 
 function kirimUji(p) {
   const pemilik = wajibBoleh_();
   kirimSatu_({ ke: [pemilik], subjek: '[UJI] ' + p.pesan.subjek, teks: p.pesan.teks, html: p.pesan.html },
-    p.nama, lampiran_(p.lampiran));
+    p.nama, lampiran_(p.lampiran), gambar_(p.gambar));
   return MailApp.getRemainingDailyQuota();
 }
 
 /**
- * Mengirim satu kelompok email: {id, nama, lampiran, pesan: [{no, ke, subjek, teks, html}]}.
+ * Mengirim satu kelompok email: {id, nama, lampiran, gambar, pesan: [{no, ke, subjek, teks, html}]}.
  * Status tiap email dicatat sebelum dan sesudah dikirim, sehingga permintaan yang terulang
  * tidak mengirim email yang sama dua kali.
  */
@@ -110,6 +121,7 @@ function kirimKelompok(p) {
   try {
     const catatan = CacheService.getScriptCache();
     const lampiran = lampiran_(p.lampiran);
+    const gambar = gambar_(p.gambar);
     for (const pesan of p.pesan) {
       if (Date.now() - mulai > BATAS_WAKTU_MS) break;
       const k = p.id + ':' + pesan.no;
@@ -131,7 +143,7 @@ function kirimKelompok(p) {
       } else {
         catatan.put(k, 'mengirim', UMUR_CATATAN_DETIK);
         try {
-          kirimSatu_(pesan, p.nama, lampiran);
+          kirimSatu_(pesan, p.nama, lampiran, gambar);
         } catch (e) {
           status = 'gagal';
           alasan = String(e.message || e);
@@ -182,8 +194,22 @@ function catatRiwayat_(baris) {
   const tab = bukaRiwayat_().getSheets()[0];
   const awal = tab.getLastRow() + 1;
   if (awal + baris.length > tab.getMaxRows()) tab.insertRowsAfter(tab.getMaxRows(), baris.length + 100);
+  tab.getRange(awal, 1, baris.length, 1).setNumberFormat('dd/MM/yyyy HH:mm');
   tab.getRange(awal, 2, baris.length, 4).setNumberFormat('@'); // teks, agar isi berawalan "=" tidak jadi rumus
   tab.getRange(awal, 1, baris.length, 5).setValues(baris);
+}
+
+/** 200 catatan pengiriman terbaru, yang paling baru di atas. */
+function ambilRiwayat() {
+  wajibBoleh_();
+  const id = PropertiesService.getScriptProperties().getProperty('ID_RIWAYAT');
+  if (!id) return [];
+  let tab;
+  try { tab = SpreadsheetApp.openById(id).getSheets()[0]; } catch (e) { return []; }
+  const akhir = tab.getLastRow();
+  if (akhir < 2) return [];
+  const awal = Math.max(2, akhir - 199);
+  return tab.getRange(awal, 1, akhir - awal + 1, 5).getDisplayValues().reverse();
 }
 
 function tautanRiwayat() {

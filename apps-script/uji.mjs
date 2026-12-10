@@ -16,7 +16,8 @@ const TABEL = [JUDUL, baris('SATU', 'satu@example.com ; dua@example.com'), baris
 function dunia({ pengguna = 'pemilik@example.com', kuota = 1500 } = {}) {
   const prop = {}, cache = {}, d = { terkirim: [], riwayat: [], kuota, prop, cache, terkunci: false };
   const log = { appendRow: r => d.riwayat.push(r), getLastRow: () => d.riwayat.length, getMaxRows: () => 1000,
-    getRange: () => ({ setNumberFormat() {}, setValues: v => d.riwayat.push(...v) }) };
+    getRange: (b, k, n) => ({ setNumberFormat() {}, setValues: v => d.riwayat.push(...v),
+      getDisplayValues: () => d.riwayat.slice(b - 1, b - 1 + n).map(r => r.map(String)) }) };
   const berkasLog = { getSheets: () => [log], getId: () => 'LOG', getUrl: () => 'https://example.com/riwayat' };
   const ctx = vm.createContext({
     Session: { getEffectiveUser: () => ({ getEmail: () => 'pemilik@example.com' }), getActiveUser: () => ({ getEmail: () => pengguna }) },
@@ -63,20 +64,30 @@ function uji() {
   sama(s.mitra.slice(0, 5).map(m => [m.nama, m.alamat.length, m.masalah]), [['PT SATU', 2, ''], ['PT DUA', 1, ''],
     ['PT KOSONG', 0, 'Belum ada email'], ['PT SALAH', 1, 'Alamat tidak valid: kontak@salah'], ['PT GAGAL', 1, '']]);
 
-  const isi = 'Yth. **{{direksi}}** <b>\n"https://example.com/a?x=1&y=2".';
+  const isi = { html: 'Yth. <b>{{direksi}}</b> {{nama}}', teks: 'Yth. {{direksi}} {{nama}}' };
+  s.mitra[0].data.direksi = 'Budi <i>';
   const p1 = L.susun(s.mitra[0], 1, 'Info {{NAMA}}', isi), p2 = L.susun(s.mitra[1], 2, 'Info {{NAMA}}', isi);
   assert.equal(p1.subjek, 'Info PT SATU');
   assert.equal(p2.catatan, 'Kolom direksi kosong');
-  assert.ok(p1.html.includes('<strong>Budi</strong> &#60;b&#62;'));
-  assert.ok(p1.html.includes('&#34;<a href="https://example.com/a?x=1&#38;y=2">https://example.com/a?x=1&#38;y=2</a>&#34;.'));
+  assert.ok(p1.html.includes('Yth. <b>Budi &#60;i&#62;</b> PT SATU'), 'data mitra tidak boleh menjadi HTML');
+  assert.equal(p1.teks, 'Yth. Budi <i> PT SATU');
+  assert.equal(L.susun(s.mitra[0], 1, 'x', { html: '', teks: 'biasa' }).html, '', 'mode teks biasa');
+  assert.equal(L.isianTerpecah({ html: '{{NA<b>MA}}</b>', teks: '{{NAMA}}' }), true);
+  assert.equal(L.isianTerpecah(isi), false);
   sama(L.kolomAsing('{{Nama}} {{Entah}}', s.kolom), ['Entah']);
 
   const minta = { id: 'k1', nama: 'VM', lampiran: [{ nama: 'a.txt', jenis: 'text/plain', data: Buffer.from('halo').toString('base64') }],
-    pesan: [p1, p2, L.susun(s.mitra[4], 3, 'x', 'x'), { ...p1, no: 4, ke: ['jelek'] }] };
+    gambar: [{ id: 'gambar1', jenis: 'image/png', data: Buffer.from('png').toString('base64') }],
+    pesan: [p1, p2, L.susun(s.mitra[4], 3, 'x', { html: 'x', teks: 'x' }), { ...p1, no: 4, ke: ['jelek'] }] };
   sama(d.panggil('kirimKelompok', minta).hasil.map(h => h.status), ['terkirim', 'terkirim', 'gagal', 'gagal']);
   assert.equal(d.terkirim[0].to, 'satu@example.com,dua@example.com');
   assert.equal(d.terkirim[0].attachments[0].data, 'halo');
+  assert.equal(d.terkirim[0].inlineImages.gambar1.data, 'png');
   assert.equal(d.riwayat.length, 5);
+  const riwayat = d.panggil('ambilRiwayat');
+  assert.equal(riwayat.length, 4);
+  assert.equal(riwayat[0][3], 'gagal', 'yang terbaru di atas');
+  assert.equal(dunia().panggil('ambilRiwayat').length, 0);
   d.panggil('kirimKelompok', minta);
   assert.equal(d.terkirim.length, 2, 'permintaan berulang tidak mengirim dobel');
   sama(d.panggil('cekHasil', 'k1', [1, 3, 9]).hasil.map(h => h.status), ['terkirim', 'gagal', 'antre']);
@@ -113,7 +124,7 @@ function layani() {
     if (q.url === '/putus') { putus = true; return s.end('ok'); }
     if (q.method !== 'POST') {
       s.setHeader('content-type', 'text/html; charset=utf-8');
-      return s.end(baca('Index.html').replace('<body>', () => '<body>' + tiruan));
+      return s.end(baca('Index.html').replace(/<body[^>]*>/, b => b + tiruan));
     }
     let t = '';
     for await (const c of q) t += c;

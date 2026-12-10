@@ -35,10 +35,16 @@ Siapa pun yang diberi akses bisa mengirim email atas nama akun pengirim.
 
 Rekan harus berada di organisasi Google Workspace yang sama.
 
+## Toolbar tulis email
+
+Format teks, lampiran, link, emoji, link Google Drive, foto di dalam isi, tanda tangan, template, layar penuh, teks biasa, cetak, dan periksa ejaan. Draf, tanda tangan, dan template tersimpan di browser yang dipakai, bukan di akun Google.
+
+`{{NAMA KOLOM}}` di subjek atau isi diganti dengan data tiap mitra.
+
 ## Batas
 
 - Sekitar 1.500 penerima per hari untuk akun Google Workspace. Sisa kuota terlihat di halaman.
-- Lampiran sama untuk semua mitra, total maksimal 10 MB.
+- Lampiran dan foto sama untuk semua mitra, total maksimal 10 MB.
 - Halaman harus tetap terbuka sampai pengiriman selesai.
 - Nama mitra diambil dari kolom B dan email dari kolom G. Ubah di bagian atas `Code.gs` jika susunannya berbeda.
 
