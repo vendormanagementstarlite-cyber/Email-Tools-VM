@@ -91,7 +91,6 @@ dialog::backdrop{background:#0006}
  <section>
   <h2>2. Tulis email</h2>
   <label for="nama">Nama pengirim yang terlihat</label><input type="text" id="nama" value="Vendor Management">
-  <div id="sisip" hidden><p class="redup">Klik kolom untuk menyisipkan isinya per mitra:</p><div class="baris" id="tombolKolom"></div></div>
   <label for="subjek">Subjek</label><input type="text" id="subjek">
   <label for="isi">Isi email</label><textarea id="isi" rows="13"></textarea>
   <p class="redup">Tulis **teks** untuk huruf tebal. Tautan https otomatis bisa diklik.</p>
@@ -176,7 +175,7 @@ function susun(m,no,subjek,isi){
 /* </logika> */
 
 const $=i=>document.getElementById(i),MB=1048576,PER_KELOMPOK=10;
-let sumber=null,lampiran=[],pilih=0,kuota=0,sibuk=false,kerja=null,fokus=$('isi');
+let sumber=null,lampiran=[],pilih=0,kuota=0,sibuk=false,kerja=null;
 const terpilih=new Set;
 const server=(f,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(Error((e.message||String(e)).replace(/^(Error|Exception): /,''))))[f](...a));
 const tunggu=ms=>new Promise(r=>setTimeout(r,ms));
@@ -195,9 +194,7 @@ async function muatMitra(){
     const st=$('saringStatus').value;
     $('saringStatus').replaceChildren(new Option('Semua status',''),...[...new Set(sumber.mitra.map(m=>m.status).filter(Boolean))].sort().map(s=>new Option(s,s)));
     $('saringStatus').value=st;if($('saringStatus').selectedIndex<0)$('saringStatus').value='';
-    $('tombolKolom').replaceChildren(...sumber.kolom.map(k=>{const b=el('button',k,'kolom');b.type='button';
-      b.onclick=()=>{fokus.setRangeText('{{'+k+'}}',fokus.selectionStart,fokus.selectionEnd,'end');fokus.focus();simpan();pratinjau()};return b}));
-    $('sisip').hidden=false;$('bukaMitra').disabled=false;
+    $('bukaMitra').disabled=false;
     pesan($('pesanMitra'),hilang?hilang+' mitra yang tadi dipilih datanya berubah di spreadsheet. Pilih lagi.':'','awas');
   }catch(x){pesan($('pesanMitra'),x.message,'salah')}
   tampilMitra();pratinjau();$('muatMitra').disabled=false}
@@ -227,7 +224,6 @@ $('simpanTautan').onclick=async()=>{const b=$('simpanTautan');b.disabled=true;pe
 function simpan(){try{localStorage.setItem('draf',JSON.stringify({nama:$('nama').value,subjek:$('subjek').value,isi:$('isi').value}))}catch(x){}}
 try{const d=JSON.parse(localStorage.getItem('draf'));if(d)for(const k of['nama','subjek','isi'])if(typeof d[k]==='string')$(k).value=d[k]}catch(x){}
 for(const i of['nama','subjek','isi'])$(i).oninput=()=>{simpan();pratinjau()};
-for(const i of['subjek','isi'])$(i).onfocus=e=>fokus=e.target;
 $('tombolLampir').onclick=()=>$('lampir').click();
 $('lampir').onchange=async e=>{for(const f of[...e.target.files]){
   if(f.size+lampiran.reduce((a,l)=>a+l.ukuran,0)>10*MB){alert(f.name+' tidak ditambahkan karena total lampiran melebihi 10 MB.');continue}
