@@ -1,0 +1,128 @@
+// Uji dengan layanan Google tiruan. Tidak ada email sungguhan yang terkirim.
+//   node uji.mjs           menjalankan uji otomatis
+//   node uji.mjs --layani  membuka halaman di http://127.0.0.1:8797 dengan data palsu
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import http from 'node:http';
+import vm from 'node:vm';
+
+const baca = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+const JUDUL = ['MITRA', 'NAMA', 'JENIS', 'ALAMAT', 'DIREKSI', 'NO HP', 'COLLECT EMAIL', 'KONTAK', 'STATUS MITRA'];
+const baris = (nama, email, status = 'Aktif', direksi = 'Budi') => [nama, 'PT ' + nama, '', '', direksi, '', email, '', status];
+const TABEL = [JUDUL, baris('SATU', 'satu@example.com ; dua@example.com'), baris('DUA', 'mailto:tiga@example.com', 'Tidak Aktif', ''),
+  baris('KOSONG', ''), baris('SALAH', 'kontak@salah'), baris('GAGAL', 'gagal@example.com'),
+  ...Array.from({ length: 20 }, (_, i) => baris('MITRA ' + (i + 1), `m${i + 1}@example.com`))];
+
+function dunia({ pengguna = 'pemilik@example.com', kuota = 1500 } = {}) {
+  const prop = {}, cache = {}, d = { terkirim: [], riwayat: [], kuota, prop, cache, terkunci: false };
+  const log = { appendRow: r => d.riwayat.push(r), getLastRow: () => d.riwayat.length, getMaxRows: () => 1000,
+    getRange: () => ({ setNumberFormat() {}, setValues: v => d.riwayat.push(...v) }) };
+  const berkasLog = { getSheets: () => [log], getId: () => 'LOG', getUrl: () => 'https://example.com/riwayat' };
+  const ctx = vm.createContext({
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'pemilik@example.com' }), getActiveUser: () => ({ getEmail: () => pengguna }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => prop[k] ?? null, setProperty: (k, v) => { prop[k] = v; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; },
+      getAll: ks => Object.fromEntries(ks.filter(k => k in cache).map(k => [k, cache[k]])) }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => !d.terkunci, releaseLock() {} }) },
+    SpreadsheetApp: { create: () => berkasLog, openById: id => {
+      if (id === 'LOG') return berkasLog;
+      if (id !== 'MITRA') throw Error('x');
+      return { getSheets: () => [{ getSheetId: () => 7, getDataRange: () => ({ getDisplayValues: () => TABEL }) }] };
+    } },
+    Utilities: { base64Decode: s => Buffer.from(s, 'base64'), newBlob: (data, jenis, nama) => ({ data: data.toString(), jenis, nama }) },
+    MailApp: { getRemainingDailyQuota: () => d.kuota, sendEmail: m => {
+      if (m.to.includes('gagal')) throw Error('Invalid email');
+      d.kuota -= m.to.split(',').length;
+      d.terkirim.push(m);
+    } },
+    HtmlService: {},
+  });
+  vm.runInContext(baca('Code.gs'), ctx);
+  // JSON bolak-balik meniru google.script.run
+  d.panggil = (f, ...a) => JSON.parse(JSON.stringify(ctx[f](...JSON.parse(JSON.stringify(a))) ?? null));
+  return d;
+}
+
+function uji() {
+  const html = baca('Index.html');
+  assert.ok(!html.split('<script>')[1].includes('//'), 'HtmlService bisa memotong baris yang berisi dua garis miring');
+  const L = vm.createContext({});
+  vm.runInContext(html.split('/* <logika> */')[1].split('/* </logika> */')[0], L);
+  const sama = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
+
+  for (const [t, h] of [['a@x.id ; b@x.id', ['a@x.id', 'b@x.id']], ['a@x.id: b@x.id', ['a@x.id', 'b@x.id']],
+    ['Email : a@x.id', ['a@x.id']], ['mailto:a@x.id', ['a@x.id']], ["'a@x.id'", ['a@x.id']],
+    ['"PT X" <a@x.id>', ['a@x.id']], ['a@x.id, A@x.id', ['a@x.id']], ['bimsakti', []]]) sama(L.pisahAlamat(t).alamat, h);
+
+  const d = dunia();
+  assert.equal(d.panggil('ambilAwal').adaSpreadsheet, false);
+  assert.throws(() => d.panggil('simpanSpreadsheet', 'https://docs.google.com/spreadsheets/d/LAIN/edit'), /tidak bisa dibuka/);
+  assert.throws(() => d.panggil('simpanSpreadsheet', 'https://docs.google.com/spreadsheets/d/MITRA/edit?gid=1'), /Tab/);
+  d.panggil('simpanSpreadsheet', 'https://docs.google.com/spreadsheets/d/MITRA/edit?gid=7#gid=7');
+  const s = L.bacaMitra(d.panggil('ambilMitra'));
+  sama(s.mitra.slice(0, 5).map(m => [m.nama, m.alamat.length, m.masalah]), [['PT SATU', 2, ''], ['PT DUA', 1, ''],
+    ['PT KOSONG', 0, 'Belum ada email'], ['PT SALAH', 1, 'Alamat tidak valid: kontak@salah'], ['PT GAGAL', 1, '']]);
+
+  const isi = 'Yth. **{{direksi}}** <b>\n"https://example.com/a?x=1&y=2".';
+  const p1 = L.susun(s.mitra[0], 1, 'Info {{NAMA}}', isi), p2 = L.susun(s.mitra[1], 2, 'Info {{NAMA}}', isi);
+  assert.equal(p1.subjek, 'Info PT SATU');
+  assert.equal(p2.catatan, 'Kolom direksi kosong');
+  assert.ok(p1.html.includes('<strong>Budi</strong> &#60;b&#62;'));
+  assert.ok(p1.html.includes('&#34;<a href="https://example.com/a?x=1&#38;y=2">https://example.com/a?x=1&#38;y=2</a>&#34;.'));
+  sama(L.kolomAsing('{{Nama}} {{Entah}}', s.kolom), ['Entah']);
+
+  const minta = { id: 'k1', nama: 'VM', lampiran: [{ nama: 'a.txt', jenis: 'text/plain', data: Buffer.from('halo').toString('base64') }],
+    pesan: [p1, p2, L.susun(s.mitra[4], 3, 'x', 'x'), { ...p1, no: 4, ke: ['jelek'] }] };
+  sama(d.panggil('kirimKelompok', minta).hasil.map(h => h.status), ['terkirim', 'terkirim', 'gagal', 'gagal']);
+  assert.equal(d.terkirim[0].to, 'satu@example.com,dua@example.com');
+  assert.equal(d.terkirim[0].attachments[0].data, 'halo');
+  assert.equal(d.riwayat.length, 5);
+  d.panggil('kirimKelompok', minta);
+  assert.equal(d.terkirim.length, 2, 'permintaan berulang tidak mengirim dobel');
+  sama(d.panggil('cekHasil', 'k1', [1, 3, 9]).hasil.map(h => h.status), ['terkirim', 'gagal', 'antre']);
+  d.cache['k2:1'] = 'mengirim';
+  assert.equal(d.panggil('kirimKelompok', { ...minta, id: 'k2', pesan: [p1] }).hasil[0].status, 'tidak pasti');
+  d.terkunci = true;
+  assert.throws(() => d.panggil('kirimKelompok', minta), /lain yang berjalan/);
+  assert.equal(d.panggil('cekHasil', 'k1', [1]).berjalan, true);
+
+  const q = dunia({ kuota: 2 }).panggil('kirimKelompok', { id: 'q', nama: '', lampiran: [], pesan: [p1, p2] });
+  assert.equal(q.hasil.length, 1);
+  assert.match(q.info, /Batas kirim/);
+
+  const fungsi = [...baca('Code.gs').matchAll(/^function (\w+)\(/gm)].map(m => m[1]).filter(f => !f.endsWith('_'));
+  assert.ok(fungsi.length >= 8);
+  for (const asing of ['orang@example.com', '']) {
+    for (const f of fungsi.filter(f => f !== 'wajibBoleh_')) {
+      assert.throws(() => dunia({ pengguna: asing }).panggil(f, {}, []), /tidak punya izin/, f);
+    }
+  }
+  const rekan = dunia({ pengguna: 'rekan@example.com' });
+  rekan.prop.PENGGUNA = 'Rekan@example.com, x@example.com';
+  assert.equal(rekan.panggil('ambilAwal').pengirim, 'pemilik@example.com');
+  console.log(`Semua uji lolos (${fungsi.length} fungsi publik terlindungi).`);
+}
+
+function layani() {
+  const d = dunia();
+  let putus = false;
+  const tiruan = `<script>window.google={script:{run:(function buat(ok,no){return new Proxy({},{get:(_,f)=>
+    f==='withSuccessHandler'?g=>buat(g,no):f==='withFailureHandler'?g=>buat(ok,g):
+    (...a)=>{fetch('/panggil',{method:'POST',body:JSON.stringify([f,a])}).then(r=>r.json()).then(j=>j.salah?no(Error(j.salah)):ok(j.hasil),no)}})})()}}</script>`;
+  http.createServer(async (q, s) => {
+    if (q.url === '/putus') { putus = true; return s.end('ok'); }
+    if (q.method !== 'POST') {
+      s.setHeader('content-type', 'text/html; charset=utf-8');
+      return s.end(baca('Index.html').replace('<body>', () => '<body>' + tiruan));
+    }
+    let t = '';
+    for await (const c of q) t += c;
+    const [f, a] = JSON.parse(t);
+    let j;
+    try { j = { hasil: d.panggil(f, ...a) }; } catch (e) { j = { salah: 'Error: ' + e.message }; }
+    if (putus && f === 'kirimKelompok') { putus = false; j = { salah: 'NetworkError: koneksi putus' }; } // terkirim, tetapi jawabannya hilang
+    s.end(JSON.stringify(j));
+  }).listen(8797, '127.0.0.1', () => console.log('http://127.0.0.1:8797'));
+}
+
+process.argv.includes('--layani') ? layani() : uji();

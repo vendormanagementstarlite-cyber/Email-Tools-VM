@@ -2,6 +2,11 @@
 
 Mengirim email satu per satu ke banyak penerima dari satu akun Google Workspace. Penerima tidak melihat alamat penerima lain.
 
+Ada dua versi:
+
+- **Versi web**, dibuka lewat tautan tanpa instalasi: lihat [apps-script](apps-script/README.md).
+- **Versi komputer**, dijelaskan di bawah ini.
+
 ## Pemasangan di komputer baru
 
 1. Pasang Python dari https://www.python.org/downloads/
