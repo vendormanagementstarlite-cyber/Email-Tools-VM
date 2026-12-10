@@ -7,8 +7,8 @@ import http from 'node:http';
 import vm from 'node:vm';
 
 const baca = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-const JUDUL = ['MITRA', 'NAMA', 'JENIS', 'ALAMAT', 'DIREKSI', 'NO HP', 'COLLECT EMAIL', 'KONTAK', 'STATUS MITRA'];
-const baris = (nama, email, status = 'Aktif', direksi = 'Budi') => [nama, 'PT ' + nama, '', '', direksi, '', email, '', status];
+const JUDUL = ['No', 'SINGKATAN', 'NAMA', 'JENIS', 'STATUS MITRA', 'ALAMAT', 'DIREKSI', 'NO HP', 'EMAIL', ''];
+const baris = (nama, email, status = 'Aktif', direksi = 'Budi') => ['1', nama, 'PT ' + nama, '', status, '', direksi, '', email, '0'];
 const TABEL = [JUDUL, baris('SATU', 'satu@example.com ; dua@example.com'), baris('DUA', 'mailto:tiga@example.com', 'Tidak Aktif', ''),
   baris('KOSONG', ''), baris('SALAH', 'kontak@salah'), baris('GAGAL', 'gagal@example.com'),
   ...Array.from({ length: 20 }, (_, i) => baris('MITRA ' + (i + 1), `m${i + 1}@example.com`))];

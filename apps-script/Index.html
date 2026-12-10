@@ -259,7 +259,7 @@ body.penuh .rel,body.penuh .menu,body.penuh .daftar,body.penuh .titik,body.penuh
 <dialog id="konfirmasi"><h2 id="kJudul"></h2><p id="kIsi"></p><p id="kAwas" class="pesan awas" hidden></p><div class="jajar"><button type="button" class="tombol" id="kBatal">Batal</button><button type="button" class="tombol utamaBtn" id="kYa">Ya</button></div></dialog>
 <dialog id="dTautan"><h2 id="tJudul"></h2><p class="redup" id="tPetunjuk"></p><label for="tAlamat">Alamat link</label><input id="tAlamat" type="text" autocomplete="off"><label for="tTeks">Teks yang ditampilkan</label><input id="tTeks" type="text" autocomplete="off"><div id="tPesan"></div><div class="jajar"><button type="button" class="tombol" data-tutup>Batal</button><button type="button" class="tombol utamaBtn" id="tPakai">Sisipkan</button></div></dialog>
 <dialog id="dTtd"><h2>Tanda tangan</h2><p class="redup">Tersimpan di browser ini.</p><label for="ttd">Isi tanda tangan</label><textarea id="ttd" rows="5"></textarea><div class="jajar"><button type="button" class="tombol" data-tutup>Batal</button><button type="button" class="tombol" id="ttdSimpan">Simpan</button><button type="button" class="tombol utamaBtn" id="ttdPakai">Simpan dan sisipkan</button></div></dialog>
-<dialog id="dAtur"><h2>Spreadsheet mitra</h2><p class="redup">Buka tab Info Perseroan, salin alamatnya dari browser, lalu tempel di sini. Nama mitra diambil dari kolom B dan email dari kolom G.</p><label for="tautan">Tautan spreadsheet</label><input type="text" id="tautan" autocomplete="off"><div id="pesanAtur" role="alert"></div><div class="jajar"><button type="button" class="tombol" data-tutup>Tutup</button><button type="button" class="tombol utamaBtn" id="simpanTautan">Simpan</button></div></dialog>
+<dialog id="dAtur"><h2>Spreadsheet mitra</h2><p class="redup">Buka tab daftar mitra, salin alamatnya dari browser, lalu tempel di sini. Nama mitra diambil dari kolom C dan email dari kolom I.</p><label for="tautan">Tautan spreadsheet</label><input type="text" id="tautan" autocomplete="off"><div id="pesanAtur" role="alert"></div><div class="jajar"><button type="button" class="tombol" data-tutup>Tutup</button><button type="button" class="tombol utamaBtn" id="simpanTautan">Simpan</button></div></dialog>
 <script>
 /* Jangan menulis dua garis miring berurutan di skrip ini: HtmlService bisa menganggapnya komentar. */
 /* <logika> */
@@ -290,8 +290,8 @@ function bacaMitra(d){
     return {nama,status:iStatus<0?'':b[iStatus].trim(),alamat,kunci:dasar+'|'+hitung[dasar],
       masalah:salah.length?'Alamat tidak valid: '+salah.join(', '):!alamat.length?'Belum ada email':alamat.length>50?'Lebih dari 50 alamat':'',
       catatan:sisa?['Bukan alamat, diabaikan: '+sisa]:[],data:Object.fromEntries(kolom.map((k,i)=>[k.toLowerCase(),(b[i]||'').trim()]).concat([['nama mitra',nama]]))}});
-  if(!mitra.some(m=>m.alamat.length))throw Error('Kolom G tidak berisi alamat email. Pastikan tautannya mengarah ke tab yang benar.');
-  return {kolom:[...kolom.filter((k,i)=>judul[i].trim()),'NAMA MITRA'],mitra}; /* NAMA MITRA selalu berisi kolom B */
+  if(!mitra.some(m=>m.alamat.length))throw Error('Kolom '+String.fromCharCode(65+d.kolomEmail)+' tidak berisi alamat email. Pastikan tautannya mengarah ke tab yang benar.');
+  return {kolom:[...kolom.filter((k,i)=>judul[i].trim()),'NAMA MITRA'],mitra}; /* NAMA MITRA selalu berisi kolom nama */
 }
 function kolomAsing(teks,kolom){
   const ada=new Set(kolom.map(k=>k.toLowerCase()));

@@ -46,7 +46,7 @@ Isi email baru otomatis diawali "Yth. Bapak/Ibu (nama mitra)," sesuai mitra yang
 - Sekitar 1.500 penerima per hari untuk akun Google Workspace. Sisa kuota terlihat di halaman.
 - Lampiran dan foto sama untuk semua mitra, total maksimal 10 MB.
 - Halaman harus tetap terbuka sampai pengiriman selesai.
-- Nama mitra diambil dari kolom B dan email dari kolom G. Ubah di bagian atas `Code.gs` jika susunannya berbeda.
+- Nama mitra diambil dari kolom C dan email dari kolom I. Ubah di bagian atas `Code.gs` jika susunannya berbeda.
 
 Riwayat tersimpan di spreadsheet "Riwayat Email Massal" di Google Drive akun pengirim.
 

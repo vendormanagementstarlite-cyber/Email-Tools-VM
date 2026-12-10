@@ -6,8 +6,8 @@
  *   SPREADSHEET_MITRA  tautan tab daftar mitra (diisi lewat halaman aplikasi)
  *   PENGGUNA           opsional, email rekan yang boleh memakai, dipisahkan koma
  */
-const KOLOM_NAMA = 'B';
-const KOLOM_EMAIL = 'G';
+const KOLOM_NAMA = 'C';
+const KOLOM_EMAIL = 'I';
 const MAKS_PENERIMA_PER_EMAIL = 50;
 const BATAS_WAKTU_MS = 4 * 60 * 1000; // Apps Script menghentikan proses setelah 6 menit
 const UMUR_CATATAN_DETIK = 6 * 60 * 60;
